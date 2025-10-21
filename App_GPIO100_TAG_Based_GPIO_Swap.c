@@ -86,7 +86,8 @@
 
 #include "twn4.sys.h"
 #include "apptools.h"
-
+#include "customers.h"
+#include "customers.c"
 // ******************************************************************
 // ****** Configuration Area ****************************************
 // ******************************************************************
@@ -106,6 +107,7 @@ void OnNewCardFound(const char *CardString, int TagType);
 void OnCardTimeout(const char *CardString);
 void OnCardFound(const char *CardString);
 void OnCardDone(void);
+void OnAdminFound(void);
 
 
 // *******************************************************************
@@ -282,91 +284,28 @@ void OnStartup(void)
 }
 
 void OnNewCardFound(const char *CardString, int TagType)
-{
-    HostWriteString(CardString);
-    HostWriteString("\r");
-
-    // if(TagType == HFTAG_MIFARE)
-    // TagType
-
-    // issue was hostwritestring only takes one parameter
-    // char debugMsg[64];
-    // char debugMFCMsg[256];
-    // char debugIClassMsg[256];
-    // char debugISOMsg[256];
-
-    
-    if (TagType == HFTAG_MIFARE) {
-        HostWriteString("MIFARE Classic detected\r");
-        HostWriteString("Setting GPIO 3 High\r");
-        GPIOSetBits(GPIO3);     // Set GPIO4 high
-        int state = GPIOTestBit(GPIO3);
-        char msg[32];
-        sprintf(msg, "GPIO3 state = %d\r", state);
-        HostWriteString(msg);
-        // Delay(500);             // Wait 500ms
-        GPIOClearBits(GPIO3);   // Set GPIO4 low
-        HostWriteString("Returning GPIO 3 to Low\r");
-        
-        state = GPIOTestBit(GPIO3);
-        sprintf(msg, "GPIO3 state = %d\r", state);
-        HostWriteString(msg);
-        
-
-
+{    
+    // Search for the scanned card UID in the customer list
+    int index = findCustomerByUID(customers, MAX_CUSTOMERS, CardString);
+    // Buffer to hold the message to be sent to the host
+    char msg[128]; 
+    // If a matching customer was found
+    if (index != -1) { 
+        // Check if the scanned card is the admin card (first entry in the list)
+        if (strcmp(CardString, customers[0].uid) == 0) { 
+            // Format message for admin
+            sprintf(msg, "Admin User found: %s (%s)\r", customers[index].name, customers[index].role); 
+            // Send message to host
+            HostWriteString(msg);
+            // Trigger admin-specific GPIO behavior
+            OnAdminFound(); 
+        } else {
+            // Format message for regular user
+            sprintf(msg, "%s (%s)\r", customers[index].name, customers[index].role); 
+            // Send message to host
+            HostWriteString(msg); 
+        }
     }
-
-    
-    if (TagType == HFTAG_HIDICLASS) {
-        HostWriteString("HID Class detected\r");
-        HostWriteString("Setting GPIO 4 High\r");
-        GPIOSetBits(GPIO4);     // Set GPIO4 high
-        int state = GPIOTestBit(GPIO4);
-        char msg[32];
-        sprintf(msg, "GPIO4 state = %d\r", state);
-        HostWriteString(msg);
-        // Delay(500);             // Wait 500ms
-        GPIOClearBits(GPIO4);   // Set GPIO4 low
-        HostWriteString("Returning GPIO 4 to Low\r");
-
-        state = GPIOTestBit(GPIO4);
-        sprintf(msg, "GPIO4 state = %d\r", state);
-        HostWriteString(msg);
-    }
-
-
-    if (TagType == HFTAG_ISO15693) {
-        HostWriteString("ISO detected\r");
-        HostWriteString("Setting GPIO 5 High\r");
-        GPIOSetBits(GPIO5);     // Set GPIO4 high
-        
-        int state = GPIOTestBit(GPIO5);
-        char msg[32];
-        sprintf(msg, "GPIO5 state = %d\r", state);
-        HostWriteString(msg);
-        // Delay(500);             // Wait 500ms
-        GPIOClearBits(GPIO5);   // Set GPIO4 low
-        HostWriteString("Returning GPIO 5 to Low\r");
-
-        state = GPIOTestBit(GPIO5);
-        sprintf(msg, "GPIO5 state = %d\r", state);
-        HostWriteString(msg);
-    }
-
-
-    // sprintf(debugMsg, "DEBUG: Read Tag Type = %d\r", TagType);
-    // HostWriteString(debugMsg);
-
-
-    // sprintf(debugMFCMsg, "MFC Tag Value = %d\r", HFTAG_MIFARE);
-    // HostWriteString(debugMFCMsg);
-
-    // sprintf(debugIClassMsg, "IClass Tag Value = %d\r", HFTAG_HIDICLASS);
-    // HostWriteString(debugIClassMsg);
-
-    // sprintf(debugISOMsg, "ISO Tag Value = %d\r", HFTAG_ISO15693);
-    // HostWriteString(debugISOMsg);
-
 
     CompLEDOn(REDLED);
     CompLEDBlink(REDLED,500,500);
@@ -374,6 +313,29 @@ void OnNewCardFound(const char *CardString, int TagType)
     CompLEDOff(GREENLED);
     SetVolume(100);
     BeepHigh();
+}
+
+// Function to Set GPIO State
+void OnAdminFound(void){
+// Send message to host indicating GPIO 5 is being set high
+HostWriteString("Setting GPIO 5 High\r");
+// Set GPIO 5 high (turn on)
+GPIOSetBits(GPIO5);
+// Read the current state of GPIO 5
+int state = GPIOTestBit(GPIO5);
+// Create a buffer to hold the GPIO state message
+char msg[32];
+// Format and send the current GPIO state to the host
+sprintf(msg, "GPIO5 state = %d\r", state);
+HostWriteString(msg);
+// Clear GPIO 5 (set it low / turn off)
+GPIOClearBits(GPIO5);
+// Send message to host indicating GPIO 5 is being returned to low
+HostWriteString("Returning GPIO 5 to Low\r");
+// Read the GPIO state again after clearing
+state = GPIOTestBit(GPIO5);
+// Format and send the updated GPIO state to the host
+sprintf(msg, "GPIO5 state = %d\r", state);
 }
 
 void OnCardTimeout(const char *CardString)

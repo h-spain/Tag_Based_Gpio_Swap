@@ -27,5 +27,7 @@ void OnNewCardFound(const char *CardString, int TagType);
 void OnCardTimeout(const char *CardString);
 void OnCardFound(const char *CardString);
 void OnCardDone(void);
+void OnAdminFound(void);
 
 #endif
+
